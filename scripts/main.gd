@@ -1,10 +1,12 @@
 extends Node3D
-## Drive test scene: chase camera, HUD, touch buttons and road markers.
+## Drive test scene: chase camera, HUD, touch buttons, textured ground and road,
+## and instanced trees (MultiMeshInstance3D).
 
 @export var cam_distance: float = 7.2
 @export var cam_height: float = 2.8
 @export var cam_look_height: float = 1.0
 @export var cam_stiffness: float = 5.0
+@export var tree_count: int = 500
 
 @onready var car: RigidBody3D = $Car
 @onready var cam: Camera3D = $ChaseCamera
@@ -16,7 +18,9 @@ var _cam_pos: Vector3
 func _ready() -> void:
 	_cam_pos = car.global_position - Vector3(0.0, 0.0, cam_distance) + Vector3.UP * cam_height
 	cam.global_position = _cam_pos
+	_texture_ground()
 	_build_markers()
+	_build_trees()
 	_build_hud()
 
 
@@ -34,10 +38,44 @@ func _process(delta: float) -> void:
 		speed_label.text = "%d km/h" % int(round(car.linear_velocity.length() * 3.6))
 
 
+func _noise_texture(ramp: Gradient, freq: float, seed_value: int, size: int) -> NoiseTexture2D:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = freq
+	noise.seed = seed_value
+	noise.fractal_octaves = 4
+	var tex := NoiseTexture2D.new()
+	tex.width = size
+	tex.height = size
+	tex.seamless = true
+	tex.noise = noise
+	tex.color_ramp = ramp
+	return tex
+
+
+func _gradient(colors: Array, offsets: Array) -> Gradient:
+	var g := Gradient.new()
+	g.colors = PackedColorArray(colors)
+	g.offsets = PackedFloat32Array(offsets)
+	return g
+
+
+func _texture_ground() -> void:
+	# Grass: green noise, tiled over the big ground plane.
+	var grass := ($Ground/GroundMesh as MeshInstance3D).get_surface_override_material(0) as StandardMaterial3D
+	var grass_ramp := _gradient([Color(0.13, 0.24, 0.09), Color(0.24, 0.38, 0.16), Color(0.34, 0.47, 0.2)], [0.0, 0.5, 1.0])
+	grass.albedo_color = Color(1.0, 1.0, 1.0)
+	grass.albedo_texture = _noise_texture(grass_ramp, 0.035, 11, 512)
+	grass.uv1_scale = Vector3(260.0, 260.0, 1.0)
+	grass.roughness = 0.95
+
+
 func _build_markers() -> void:
 	var ground: Node3D = $Ground
+	var road_ramp := _gradient([Color(0.11, 0.11, 0.12), Color(0.17, 0.17, 0.18), Color(0.24, 0.24, 0.25)], [0.0, 0.55, 1.0])
 	var road_mat := StandardMaterial3D.new()
-	road_mat.albedo_color = Color(0.16, 0.17, 0.18)
+	road_mat.albedo_texture = _noise_texture(road_ramp, 0.09, 5, 512)
+	road_mat.uv1_scale = Vector3(3.0, 200.0, 1.0)
 	road_mat.roughness = 0.85
 	var white := StandardMaterial3D.new()
 	white.albedo_color = Color(0.9, 0.9, 0.9)
@@ -79,6 +117,71 @@ func _build_markers() -> void:
 	start_line.position = Vector3(0.0, 0.02, 8.0)
 	start_line.material_override = white
 	ground.add_child(start_line)
+
+
+func _build_trees() -> void:
+	# One MultiMesh for trunks and one for canopies. All trees draw in 2 batches.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261230
+
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.14
+	trunk_mesh.bottom_radius = 0.26
+	trunk_mesh.height = 3.0
+	trunk_mesh.radial_segments = 6
+	trunk_mesh.rings = 1
+	var trunk_mat := StandardMaterial3D.new()
+	trunk_mat.albedo_color = Color(0.28, 0.19, 0.11)
+	trunk_mat.roughness = 0.9
+	trunk_mesh.material = trunk_mat
+
+	var leaf_mesh := CylinderMesh.new()
+	leaf_mesh.top_radius = 0.05
+	leaf_mesh.bottom_radius = 2.3
+	leaf_mesh.height = 5.6
+	leaf_mesh.radial_segments = 7
+	leaf_mesh.rings = 1
+	var leaf_mat := StandardMaterial3D.new()
+	leaf_mat.albedo_color = Color(1.0, 1.0, 1.0)
+	leaf_mat.vertex_color_use_as_albedo = true
+	leaf_mat.roughness = 0.95
+	leaf_mesh.material = leaf_mat
+
+	var trunk_mm := MultiMesh.new()
+	trunk_mm.transform_format = MultiMesh.TRANSFORM_3D
+	trunk_mm.mesh = trunk_mesh
+	trunk_mm.instance_count = tree_count
+
+	var leaf_mm := MultiMesh.new()
+	leaf_mm.transform_format = MultiMesh.TRANSFORM_3D
+	leaf_mm.use_colors = true
+	leaf_mm.mesh = leaf_mesh
+	leaf_mm.instance_count = tree_count
+
+	for i in tree_count:
+		var side := -1.0 if rng.randf() < 0.5 else 1.0
+		var x := side * rng.randf_range(12.0, 160.0)
+		var z := rng.randf_range(-60.0, 760.0)
+		var s := rng.randf_range(0.75, 1.55)
+		var tilt := rng.randf_range(-0.06, 0.06)
+
+		var t_trunk := Transform3D(Basis.from_euler(Vector3(tilt, rng.randf() * TAU, tilt)).scaled(Vector3(s, s, s)), Vector3(x, 1.5 * s, z))
+		trunk_mm.set_instance_transform(i, t_trunk)
+		var t_leaf := Transform3D(Basis.from_euler(Vector3(0.0, rng.randf() * TAU, 0.0)).scaled(Vector3(s, s, s)), Vector3(x, 5.6 * s, z))
+		leaf_mm.set_instance_transform(i, t_leaf)
+
+		var shade := rng.randf_range(0.75, 1.1)
+		leaf_mm.set_instance_color(i, Color(0.13 * shade, 0.34 * shade, 0.12 * shade))
+
+	var trunk_node := MultiMeshInstance3D.new()
+	trunk_node.name = "TreeTrunks"
+	trunk_node.multimesh = trunk_mm
+	add_child(trunk_node)
+
+	var leaf_node := MultiMeshInstance3D.new()
+	leaf_node.name = "TreeCanopies"
+	leaf_node.multimesh = leaf_mm
+	add_child(leaf_node)
 
 
 func _build_hud() -> void:
