@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/car.gd" id="2_car"]
@@ -30,14 +30,6 @@ size = Vector3(2000, 2, 2000)
 [sub_resource type="BoxShape3D" id="car_shape"]
 size = Vector3(1.58, 0.55, 4.4)
 
-[sub_resource type="BoxMesh" id="car_mesh"]
-size = Vector3(1.56, 0.68, 4.5)
-
-[sub_resource type="StandardMaterial3D" id="car_mat"]
-albedo_color = Color(0.8, 0.08, 0.08, 1)
-metallic = 0.7
-roughness = 0.25
-
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
 
@@ -67,11 +59,6 @@ script = ExtResource("2_car")
 [node name="CarShape" type="CollisionShape3D" parent="Car"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 0)
 shape = SubResource("car_shape")
-
-[node name="CarMesh" type="MeshInstance3D" parent="Car"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
-mesh = SubResource("car_mesh")
-surface_material_override/0 = SubResource("car_mat")
 
 [node name="ChaseCamera" type="Camera3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, -8)
