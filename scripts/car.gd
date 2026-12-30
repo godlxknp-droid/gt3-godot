@@ -134,9 +134,9 @@ func _read_input(delta: float) -> void:
 		if Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S) or touch_brake:
 			b_in = 1.0
 		if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A) or touch_left:
-			s_in -= 1.0
-		if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D) or touch_right:
 			s_in += 1.0
+		if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D) or touch_right:
+			s_in -= 1.0
 	throttle = t_in
 	brake = b_in
 	steer_input = clampf(s_in, -1.0, 1.0)
