@@ -1,6 +1,8 @@
 extends RigidBody3D
 ## GT3 drive test: 4 ray-cast wheels, rear-wheel drive, brakes, steering and downforce.
 
+const CarModel = preload("res://scripts/car_model.gd")
+
 @export_group("Engine")
 @export var engine_force: float = 7200.0
 @export var reverse_force: float = 3200.0
@@ -60,60 +62,24 @@ func _ready() -> void:
 	center_of_mass = Vector3(0.0, -0.14, 0.0)
 	_autotest = "--autotest" in OS.get_cmdline_user_args()
 	_auto_steer = "--steer" in OS.get_cmdline_user_args()
-	_build_wheels()
+	_load_model()
 	if _autotest:
 		_auto_start_z = global_position.z
 		print("[AUTO] autotest start")
 
 
-func _build_wheels() -> void:
-	var tyre_mat := StandardMaterial3D.new()
-	tyre_mat.albedo_color = Color(0.03, 0.03, 0.03)
-	tyre_mat.roughness = 0.9
-	var rim_mat := StandardMaterial3D.new()
-	rim_mat.albedo_color = Color(0.75, 0.76, 0.78)
-	rim_mat.metallic = 0.9
-	rim_mat.roughness = 0.3
-
-	var hx := track_width * 0.5
-	var hz := wheel_base * 0.5
-	_mounts = [
-		Vector3(-hx, -0.05, hz),
-		Vector3(hx, -0.05, hz),
-		Vector3(-hx, -0.05, -hz),
-		Vector3(hx, -0.05, -hz),
-	]
+func _load_model() -> void:
+	# Build the GT3 car model from named parts and take wheel mounts from it.
+	var model: Node3D = CarModel.build()
+	model.name = "Model"
+	add_child(model)
+	var names := ["WheelFL", "WheelFR", "WheelRL", "WheelRR"]
+	for n: String in names:
+		var w: Node3D = model.get_node(n)
+		_mounts.append(w.position)
+		_wheels.append(w)
+		_spins.append(w.get_node("Spin"))
 	_front = [true, true, false, false]
-
-	for i in 4:
-		var mount := Node3D.new()
-		mount.name = "Wheel%d" % i
-		mount.position = _mounts[i]
-		add_child(mount)
-		var sp := Node3D.new()
-		sp.name = "Spin"
-		mount.add_child(sp)
-
-		var tyre := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = wheel_radius
-		cm.bottom_radius = wheel_radius
-		cm.height = rim_width
-		cm.radial_segments = 24
-		tyre.mesh = cm
-		tyre.rotation.z = PI * 0.5
-		tyre.material_override = tyre_mat
-		sp.add_child(tyre)
-
-		var hub := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(rim_width + 0.03, wheel_radius * 1.3, 0.09)
-		hub.mesh = bm
-		hub.material_override = rim_mat
-		sp.add_child(hub)
-
-		_wheels.append(mount)
-		_spins.append(sp)
 
 
 func _read_input(delta: float) -> void:
