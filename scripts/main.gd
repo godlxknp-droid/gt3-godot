@@ -13,9 +13,12 @@ extends Node3D
 
 var speed_label: Label
 var _cam_pos: Vector3
+var _orbit: bool = false
+var _orbit_t: float = 0.0
 
 
 func _ready() -> void:
+	_orbit = "--orbit" in OS.get_cmdline_user_args()
 	_cam_pos = car.global_position - Vector3(0.0, 0.0, cam_distance) + Vector3.UP * cam_height
 	cam.global_position = _cam_pos
 	_texture_ground()
@@ -25,6 +28,11 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if _orbit:
+		_orbit_t += delta * 0.45
+		cam.global_position = car.global_position + Vector3(sin(_orbit_t) * 4.6, 1.25, cos(_orbit_t) * 4.6)
+		cam.look_at(car.global_position + Vector3.UP * 0.15, Vector3.UP)
+		return
 	var b := car.global_transform.basis
 	var flat_fwd := Vector3(b.z.x, 0.0, b.z.z)
 	if flat_fwd.length() < 0.01:
